@@ -1,0 +1,22 @@
+<idea-plugin>
+    <id>io.github.meteefilm.gebira</id>
+    <name>Gebira</name>
+    <version>0.1.0</version>
+    <vendor>Gebira</vendor>
+    <idea-version since-build="261" until-build="261.*"/>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.java</depends>
+    <description>Generate and configure Gebira Service source files from Java JPA entities, previewing changes before they are applied.</description>
+    <actions>
+        <action id="Gebira.GenerateService" class="io.github.meteefilm.gebira.plugin.GenerateServiceAction"
+                text="Gebira: Generate Service..." description="Generate a Gebira Service with an optional DAO">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action id="Gebira.ConfigureService" class="io.github.meteefilm.gebira.plugin.ConfigureServiceAction"
+                text="Gebira: Configure Service..." description="Preview and edit Gebira Service annotations">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

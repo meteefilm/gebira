@@ -1,0 +1,14 @@
+target/
+build/
+.idea/
+*.iml
+*.log
+*.zip
+*.jar
+*.class
+*.key
+*.pem
+.env*
+*.local
+.gradle/
+out/
