@@ -1,7 +1,7 @@
 
-    @io.github.meteefilm.gebira.annotation.GebiApi(module = "{{module}}", name = "{{route}}_list", summary = "List results")
+    @io.gebira.annotation.GebiApi(module = "{{module}}", name = "{{route}}_list", summary = "List results")
     public {{entity}}ListRes list({{entity}}ListReq request) {
-        io.github.meteefilm.gebira.security.AuthContext.requireAccess("{{route}}_list");
+        io.gebira.security.AuthContext.requireAccess("{{route}}_list");
         if (request == null || request.getData() == null) {
             throw new RestBadRequestException();
         }

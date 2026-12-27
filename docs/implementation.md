@@ -6,7 +6,7 @@ The Maven artifact `io.github.meteefilm:gebira` contains the annotations, proces
 
 | Stage | Work | Evidence needed to proceed |
 | --- | --- | --- |
-| 1 | Agree on the Java API under `io.github.meteefilm.gebira` | The processor and plugin use the same annotation names, member types and defaults. |
+| 1 | Agree on the Java API under `io.gebira` | The processor and plugin use the same annotation names, member types and defaults. |
 | 2A | Package the runtime and compiler in one Maven JAR | The JAR contains the processor registration and templates. A separate consumer can resolve all runtime types. |
 | 2B | Generate services, queries, controllers and API documentation | Positive fixtures compile. Invalid contracts produce diagnostics at the affected declaration. |
 | 2C | Build the IntelliJ generator against the annotation contract | Source and compiled annotations yield equivalent options. Preview matches generated files. |

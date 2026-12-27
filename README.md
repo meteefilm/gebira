@@ -2,11 +2,11 @@
 
 Spring Boot API generation in a single Maven artifact. Includes annotations, a javac processor, templates, shared DAO and service helpers, and Springdoc integration. The [IntelliJ IDEA plugin](intellij-plugin/README.md) is optional.
 
-## Install locally
+## Install from Maven Central
 
-Use a JDK 25 Maven environment. The reference build uses Spring Boot 3.5.6, Springdoc 2.8.13 and Lombok 1.18.46. Run `mvn clean install` from a fresh checkout. Use `mvn -o clean install` with a primed Maven cache. This snapshot is installed locally and has no public registry release.
+Use a JDK 25 Maven environment. The reference build uses Spring Boot 3.5.6, Springdoc 2.8.13 and Lombok 1.18.46. [Gebira 0.1.0](https://central.sonatype.com/artifact/io.github.meteefilm/gebira/0.1.0) is available on Maven Central.
 
-For a Spring Boot parent project set `gebira.version` to `0.1.0-SNAPSHOT` and `lombok.version` to `1.18.46`. Add these entries under dependencies.
+For a Spring Boot parent project set `gebira.version` to `0.1.0` and `lombok.version` to `1.18.46`. Add these entries under dependencies.
 
 ```xml
 <dependency>
@@ -43,13 +43,13 @@ Merge this into the Maven compiler plugin configuration. Reload Maven and run `m
 
 ## First service
 
-Place the application class at the root of the consumer package. The [compiler fixture](src/test/java/io/github/meteefilm/gebira/CompilerTest.java) contains the complete Book entity and service. With an entity in `example.backend.hb.entity.catalog`, create this service.
+Place the application class at the root of the consumer package. The [compiler fixture](src/test/java/io/gebira/CompilerTest.java) contains the complete Book entity and service. With an entity in `example.backend.hb.entity.catalog`, create this service.
 
 ```java
 package example.backend.hb.service.catalog;
 
 import example.backend.hb.entity.catalog.Book;
-import io.github.meteefilm.gebira.annotation.*;
+import io.gebira.annotation.*;
 
 @GebiService(module = "catalog", entity = Book.class,
     generate = GebiService.Operation.CRUD,

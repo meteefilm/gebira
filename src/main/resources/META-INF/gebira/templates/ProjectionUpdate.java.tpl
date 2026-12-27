@@ -43,7 +43,7 @@
     public {{prefix}}Saved save({{prefix}}Change request) {
         if (request == null || request.mode() == null || request.data() == null) throw new RestBadRequestException();
         var mode = request.mode();
-        String actor = io.github.meteefilm.gebira.security.AuthContext.requireAccess("{{route}}_update:" + mode.name());
+        String actor = io.gebira.security.AuthContext.requireAccess("{{route}}_update:" + mode.name());
 {{beanDispatch}}{{requiredChecks}}{{constraints}}        validateInput(mode, d);
 {{beforeData}}        switch (mode) {
 {{direct}}            default -> { }

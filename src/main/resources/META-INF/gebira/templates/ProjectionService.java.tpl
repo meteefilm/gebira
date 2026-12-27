@@ -2,12 +2,12 @@ package {{servicePackage}};
 
 import {{entityType}};
 import {{daoType}};
-{{queryImport}}import io.github.meteefilm.gebira.web.FindRes;
-import io.github.meteefilm.gebira.web.ListRes;
+{{queryImport}}import io.gebira.web.FindRes;
+import io.gebira.web.ListRes;
 import {{dtoPackage}}.{{prefix}}Crud.*;
-import io.github.meteefilm.gebira.annotation.GebiApi;
-import io.github.meteefilm.gebira.service.BaseService;
-import io.github.meteefilm.gebira.web.RestBadRequestException;
+import io.gebira.annotation.GebiApi;
+import io.gebira.service.BaseService;
+import io.gebira.web.RestBadRequestException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;

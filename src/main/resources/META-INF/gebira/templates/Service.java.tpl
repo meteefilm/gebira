@@ -2,8 +2,8 @@ package {{servicePackage}};
 
 import {{consumer}}.backend.hb.dao.{{module}}.{{entity}}DAO;
 import {{entityType}};
-import io.github.meteefilm.gebira.service.BaseService;
-import io.github.meteefilm.gebira.web.RestBadRequestException;
+import io.gebira.service.BaseService;
+import io.gebira.web.RestBadRequestException;
 import {{consumer}}.service.rest.bean.internal.{{module}}.*;
 import java.util.Date;
 import java.util.Optional;

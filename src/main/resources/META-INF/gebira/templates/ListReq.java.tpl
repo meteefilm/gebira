@@ -1,6 +1,6 @@
 package {{consumer}}.service.rest.bean.internal.{{module}};
 
-import io.github.meteefilm.gebira.web.BaseReq;
+import io.gebira.web.BaseReq;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;

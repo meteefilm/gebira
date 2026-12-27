@@ -1,6 +1,6 @@
 package {{consumer}}.service.rest.bean.internal.{{module}};
 
-import io.github.meteefilm.gebira.web.BaseRes;
+import io.gebira.web.BaseRes;
 import lombok.Getter;
 import lombok.Setter;
 

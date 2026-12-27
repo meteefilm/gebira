@@ -9,9 +9,9 @@
         return view;
     }
 
-    @io.github.meteefilm.gebira.annotation.GebiApi(module = "{{module}}", name = "{{route}}_find", summary = "Find by ID")
+    @io.gebira.annotation.GebiApi(module = "{{module}}", name = "{{route}}_find", summary = "Find by ID")
     public {{entity}}Res find({{entity}}Req request) {
-        io.github.meteefilm.gebira.security.AuthContext.requireAccess("{{route}}_find");
+        io.gebira.security.AuthContext.requireAccess("{{route}}_find");
         if (request == null || request.getData() == null) {
             throw new RestBadRequestException();
         }

@@ -8,7 +8,29 @@
   </parent>
   <groupId>io.github.meteefilm</groupId>
   <artifactId>gebira</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
+  <name>Gebira</name>
+  <description>Spring Boot API generation with Java annotations, an annotation processor, DAO and service helpers, and Springdoc integration.</description>
+  <url>https://github.com/meteefilm/gebira</url>
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>meteefilm</id>
+      <name>meteefilm</name>
+      <url>https://github.com/meteefilm</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/meteefilm/gebira.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/meteefilm/gebira.git</developerConnection>
+    <url>https://github.com/meteefilm/gebira</url>
+  </scm>
   <properties>
     <java.version>25</java.version>
     <lombok.version>1.18.46</lombok.version>
@@ -54,4 +76,55 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-source-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals><goal>jar-no-fork</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-javadoc</id>
+                <goals><goal>jar</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <configuration>
+              <bestPractices>true</bestPractices>
+            </configuration>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals><goal>sign</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>false</autoPublish>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

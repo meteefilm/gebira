@@ -1,6 +1,6 @@
 package {{consumer}}.backend.hb.dao.{{module}};
 
-import io.github.meteefilm.gebira.dao.BaseDAO;
+import io.gebira.dao.BaseDAO;
 import {{entityType}};
 import org.springframework.stereotype.Repository;
 

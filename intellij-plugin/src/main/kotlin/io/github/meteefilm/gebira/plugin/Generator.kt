@@ -1,9 +1,9 @@
 package io.github.meteefilm.gebira.plugin
 
-const val ANNOTATION_PACKAGE = "io.github.meteefilm.gebira.annotation"
+const val ANNOTATION_PACKAGE = "io.gebira.annotation"
 const val SERVICE_ANNOTATION = "$ANNOTATION_PACKAGE.GebiService"
 const val LIST_ANNOTATION = "$ANNOTATION_PACKAGE.GebiList"
-const val BASE_DAO = "io.github.meteefilm.gebira.dao.BaseDAO"
+const val BASE_DAO = "io.gebira.dao.BaseDAO"
 
 val listFilters = listOf("eq", "like", "gt", "ge", "lt", "le", "between", "in", "isNull")
 val serviceOptions = listOf("generate", "modes", "name", "writable", "inputs", "writeOnly", "queries")

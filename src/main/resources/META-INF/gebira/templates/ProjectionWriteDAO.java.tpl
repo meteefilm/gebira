@@ -1,7 +1,7 @@
 package {{daoPackage}};
 
 import {{entityType}};
-import io.github.meteefilm.gebira.dao.BaseDAO;
+import io.gebira.dao.BaseDAO;
 import org.springframework.stereotype.Repository;
 
 @Repository

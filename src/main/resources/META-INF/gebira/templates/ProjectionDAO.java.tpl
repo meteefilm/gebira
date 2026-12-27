@@ -1,7 +1,7 @@
 package {{daoPackage}};
 
 import {{entityType}};
-import io.github.meteefilm.gebira.dao.BaseDAO;
+import io.gebira.dao.BaseDAO;
 import java.util.List;
 
 {{daoDeclaration}} {{daoName}} extends BaseDAO<{{entity}}, {{idType}}> {
