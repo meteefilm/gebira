@@ -65,7 +65,7 @@ data class Options(
 }
 
 object Generator {
-    private fun quote(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    fun quote(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     private fun strings(values: List<String>) = values.joinToString(", ", "{", "}") { quote(it) }
     private fun enums(values: List<String>, spec: EnumSpec) = values.joinToString(", ", "{", "}") { "${spec.type}.$it" }
 

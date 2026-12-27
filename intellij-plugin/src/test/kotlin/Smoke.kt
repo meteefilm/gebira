@@ -29,6 +29,9 @@ fun readSchema(root: File, library: File? = null): Schema {
 }
 
 fun main(args: Array<String>) {
+    check(insertModule("Hybrid Service", "files", "service") == "files")
+    check(insertModule("Hybrid Service", null, "service") == "service")
+    check(insertModule("Custom API", "files", "service") == "service")
     val root = File(args[0])
     val annotations = File(args[1])
     val jar = File(args[2])
@@ -55,6 +58,59 @@ fun main(args: Array<String>) {
     val entity = Entity("Book", "org.example.backend.hb.entity.catalog", "BOOK",
         listOf(Field("id","java.lang.Long",true,false),Field("title","java.lang.String",false,true)),
         "java.lang.Long")
+    val sample = "package test;\npublic class BookService {\n    // keep me\n    void existing() {}\n}"
+    val ctx = Context(sample,"BookService","test","catalog",sample.indexOf("public"),sample.indexOf(" {"),
+        sample.lastIndexOf('}'),sample.indexOf(';')+1,emptyMap(),setOf("existing"),emptySet(),emptyList(),
+        emptyList(),emptySet(),listOf(entity),null,emptyMap())
+    val svc = ctx.copy(annotations=setOf("GebiService"),operations=listOf("CRUD"),modes=listOf("I","U"))
+    val dao = ctx.copy(annotations=setOf("Repository"),childMethods=mapOf("existing" to sample.indexOf("void")))
+    val values = mapOf("Module" to "catalog","Method" to "process","API name" to "catalog_search",
+        "Request type" to "Request","Create" to "Request record","API method" to "search","Response type" to "String",
+        "Wrap response" to "ListRes","Name" to "Filter","Operations" to "FIND,UPDATE","Modes" to "I,U",
+        "Mode" to "A","Data type" to "String","Target method" to "FIND","Parent key" to "id","Target" to "details",
+        "Row type" to "String","Source" to "title","Child method" to "existing","Child service" to "ItemService")
+    val compiler = javax.tools.ToolProvider.getSystemJavaCompiler()
+    val tested = mutableSetOf<String>()
+    check("Children Mapping" !in svc.actions)
+    check("Children Mapping" !in svc.copy(operations=listOf("FIND","UPDATE")).actions)
+    check(runCatching { insertion(ctx,"CRUD Service",entity,values + ("Extra class" to "Extra"),null) }.isFailure)
+    for (context in listOf(ctx,svc,dao,svc.copy(operations=listOf("FIND")))) for (action in context.actions) {
+        val code = ConfigurationPatch.apply(sample,insertion(context, action, entity, values, null))
+        check("// keep me" in code && "void existing() {}" in code)
+        val unit = object: javax.tools.SimpleJavaFileObject(java.net.URI.create("string:///BookService.java"),javax.tools.JavaFileObject.Kind.SOURCE) {
+            override fun getCharContent(ignoreEncodingErrors: Boolean) = code
+        }
+        val errors = javax.tools.DiagnosticCollector<javax.tools.JavaFileObject>()
+        (compiler.getTask(null,null,errors,listOf("-proc:none"),null,listOf(unit)) as com.sun.source.util.JavacTask).parse()
+        check(errors.diagnostics.none { it.kind == javax.tools.Diagnostic.Kind.ERROR }) { "$action $code" }
+        tested.add(action)
+    }
+    check(runCatching { insertion(svc,"Custom Mode",entity,values + ("Mode" to "U"),null) }.isFailure)
+    check(runCatching { insertion(svc,"Custom API",entity,values + ("API method" to "existing"),null) }.isFailure)
+    check(tested.size == 15)
+    println("Parsed ${tested.size} insertion templates and checked collisions")
+    val title = entity.fields.last()
+    val site = RuleSite(title, 0, "", Rule(), emptyMap(), true, false)
+    val added = EntityRules.edits(site, Rule("I + U", soft = "N"))
+    val annotated = ConfigurationPatch.apply("String title;", added)
+    check(annotated.contains("GebiRequired") && annotated.contains("Mode.I") && annotated.contains("Mode.U"))
+    check(annotated.contains("GebiSoftDelete(\"N\")"))
+    check(EntityRules.edits(site, Rule()).isEmpty())
+    check(runCatching { EntityRules.edits(site, Rule("I", true)) }.isFailure)
+    check(runCatching { EntityRules.edits(site.copy(field = entity.fields.first()), Rule(excluded = true)) }.isFailure)
+    check(runCatching { EntityRules.edits(site.copy(field = title.copy(type = "int")), Rule(soft = "abc")) }.isFailure)
+    val marked = site.copy(initial = Rule(excluded = true), ranges = mapOf("Exclude" to (0..11)))
+    check(ConfigurationPatch.apply("@GebiExclude String title;", EntityRules.edits(marked, Rule("I")))
+        .startsWith("@io.gebira.annotation.GebiRequired"))
+    val grid = FieldGrid(entity.fields, listOf("eq", "like"), mapOf("eq" to listOf("id")),
+        { f, k -> k != "like" || f.string }, {})
+    check(!grid.isCellEditable(0, 2))
+    grid.setValueAt(true, 1, 1)
+    grid.setValueAt(true, 1, 2)
+    check(grid.values("eq") == listOf("id", "title") && grid.values("like") == listOf("title"))
+    grid.setValueAt(false, 1, 1)
+    check(grid.values("eq") == listOf("id"))
+    println("Field selection and entity rule checks passed")
     val options = Options(listOf("CRUD"), listOf("I","U"), "", listOf("title"), emptyList(), emptyList(), "",
         mapOf("eq" to listOf("id"), "like" to listOf("title")), "id", true)
     val readOnly = options.copy(operations = listOf("LIST"), modes = listOf("I", "U", "D", "R"))

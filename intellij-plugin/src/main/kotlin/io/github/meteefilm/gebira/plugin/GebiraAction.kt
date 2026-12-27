@@ -22,10 +22,12 @@ data class Source(
     val file: VirtualFile,
     val snapshot: String,
     val schema: Schema,
-    val existing: ExistingService?
+    val existing: ExistingService?,
+    val sites: List<RuleSite> = emptyList(),
+    val readOnlyAssembly: Boolean = false
 )
 
-abstract class GebiraAction(private val configure: Boolean) : AnAction() {
+abstract class GebiraAction(private val configure: Boolean, private val rules: Boolean = false) : AnAction() {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
@@ -48,6 +50,7 @@ abstract class GebiraAction(private val configure: Boolean) : AnAction() {
         }.inSmartMode(project).withDocumentsCommitted(project).expireWith(project)
             .finishOnUiThread(ModalityState.defaultModalityState()) { (input, error) ->
                 if (input == null) Messages.showErrorDialog(project, error ?: "Invalid source", "Gebira")
+                else if (rules) EntityDialog(project, input).show()
                 else GebiraDialog(project, input).show()
             }.submit(AppExecutorUtil.getAppExecutorService())
     }
@@ -77,13 +80,22 @@ abstract class GebiraAction(private val configure: Boolean) : AnAction() {
             val values = SchemaReader.actual(serviceAnnotation, schema.service)
             val filters = SchemaReader.actual(list, schema.list)
             fun scalar(key: String) = values[key].orEmpty().singleOrNull().orEmpty()
+            val writable = if (serviceAnnotation.findDeclaredAttributeValue("writable") != null) {
+                values["writable"].orEmpty()
+            } else {
+                val omitted = values["exclude"].orEmpty() + values["inputs"].orEmpty() + values["writeOnly"].orEmpty()
+                entity.fields.filter { it.writable && !it.audit && !it.sensitive && it.name !in omitted }.map { it.name }
+            }
             val initial = Options(values["generate"].orEmpty(), values["modes"].orEmpty(), scalar("name"),
-                values["writable"].orEmpty(), values["inputs"].orEmpty(), values["writeOnly"].orEmpty(),
+                writable, values["inputs"].orEmpty(), values["writeOnly"].orEmpty(),
                 scalar("queries").removeSuffix(".class").let { if (it == "java.lang.Void" || it == "Void") "" else it },
                 filters.filterKeys { it in listFilters }, filters["orderBy"].orEmpty().singleOrNull().orEmpty(), false)
             ExistingService(psi.text, location(serviceAnnotation), list?.let(::location), serviceClass.textRange.startOffset, initial)
         } else null
-        return Source(entity, root.toNioPath(), file, psi.text, schema, existing)
+        return Source(entity, root.toNioPath(), file, psi.text, schema, existing,
+            if (rules) ruleSites(cls, entity, psi.text) else emptyList(),
+            serviceClass?.getAnnotation("$ANNOTATION_PACKAGE.GebiChildren") != null ||
+                serviceAnnotation?.findDeclaredAttributeValue("extra") != null)
     }
 
     private fun location(annotation: PsiAnnotation): AnnotationLocation {
@@ -98,36 +110,65 @@ abstract class GebiraAction(private val configure: Boolean) : AnAction() {
             if (close >= 0) params.textRange.startOffset + close else annotation.textRange.endOffset)
     }
 
-    private fun readEntity(cls: PsiClass): Entity {
-        val table = cls.mark("Table")?.valueOf("name")
-            ?: throw IllegalArgumentException("An explicit @Table(name = ...) is required.")
-        val id = cls.fields.singleOrNull { it.mark("Id") != null || it.mark("EmbeddedId") != null }
-            ?: throw IllegalArgumentException("Expected one @Id or @EmbeddedId field.")
-        val fields = mutableListOf<Field>()
-        fun add(f: PsiField, key: Boolean) {
-            val col = f.mark("Column")
-            if (col == null && !key) return
-            require(col?.valueOf("name")?.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) == true) { "Explicit column name needed: ${f.name}." }
-            val write = !key && !f.hasModifierProperty(PsiModifier.FINAL) && f.mark("Version") == null &&
-                f.mark("GeneratedValue") == null && f.getAnnotation("com.fasterxml.jackson.annotation.JsonIgnore") == null &&
-                f.getAnnotation("$ANNOTATION_PACKAGE.GebiExclude") == null &&
-                f.getAnnotation("$ANNOTATION_PACKAGE.GebiSoftDelete") == null &&
-                col.valueOf("insertable") != "false" && col.valueOf("updatable") != "false"
-            fields += Field(f.name, f.type.canonicalText, key, write)
-        }
-        fun persistent(f: PsiField) = !f.hasModifierProperty(PsiModifier.STATIC) &&
-            !f.hasModifierProperty(PsiModifier.TRANSIENT) && f.mark("Transient") == null
-        if (id.mark("EmbeddedId") != null) {
-            val pk = (id.type as? PsiClassType)?.resolve()
-                ?: throw IllegalArgumentException("Cannot resolve @EmbeddedId.")
-            pk.fields.filter(::persistent).forEach { add(it, true) }
-        } else add(id, true)
-        cls.fields.filter { it != id && persistent(it) }.forEach { add(it, false) }
-        require(id.type !is PsiPrimitiveType) { "Use a boxed ID type." }
-        val pkg = cls.qualifiedName?.substringBeforeLast('.').orEmpty()
-        return Entity(requireNotNull(cls.name), pkg, table, fields, id.type.canonicalText)
+}
+
+internal fun readEntity(cls: PsiClass): Entity {
+    val table = cls.mark("Table")?.valueOf("name")
+        ?: throw IllegalArgumentException("An explicit @Table(name = ...) is required.")
+    val id = cls.fields.singleOrNull { it.mark("Id") != null || it.mark("EmbeddedId") != null }
+        ?: throw IllegalArgumentException("Expected one @Id or @EmbeddedId field.")
+    val fields = mutableListOf<Field>()
+    fun add(f: PsiField, key: Boolean) {
+        val col = f.mark("Column")
+        if (col == null && !key) return
+        require(col?.valueOf("name")?.matches(Regex("[A-Za-z][A-Za-z0-9_]*")) == true) { "Explicit column name needed: ${f.name}." }
+        val write = !key && !f.hasModifierProperty(PsiModifier.FINAL) && f.mark("Version") == null &&
+            f.mark("GeneratedValue") == null && f.getAnnotation("com.fasterxml.jackson.annotation.JsonIgnore") == null &&
+            f.getAnnotation("$ANNOTATION_PACKAGE.GebiExclude") == null &&
+            f.getAnnotation("$ANNOTATION_PACKAGE.GebiSoftDelete") == null &&
+            col.valueOf("insertable") != "false" && col.valueOf("updatable") != "false"
+        fields += Field(f.name, f.type.canonicalText, key, write)
     }
+    fun persistent(f: PsiField) = !f.hasModifierProperty(PsiModifier.STATIC) &&
+        !f.hasModifierProperty(PsiModifier.TRANSIENT) && f.mark("Transient") == null
+    if (id.mark("EmbeddedId") != null) {
+        val pk = (id.type as? PsiClassType)?.resolve()
+            ?: throw IllegalArgumentException("Cannot resolve @EmbeddedId.")
+        pk.fields.filter(::persistent).forEach { add(it, true) }
+    } else add(id, true)
+    cls.fields.filter { it != id && persistent(it) }.forEach { add(it, false) }
+    require(id.type !is PsiPrimitiveType) { "Use a boxed ID type." }
+    val pkg = cls.qualifiedName?.substringBeforeLast('.').orEmpty()
+    return Entity(requireNotNull(cls.name), pkg, table, fields, id.type.canonicalText)
 }
 
 class GenerateServiceAction : GebiraAction(false)
 class ConfigureServiceAction : GebiraAction(true)
+
+class ConfigureEntityAction : GebiraAction(false, true)
+
+private fun ruleSites(cls: PsiClass, entity: Entity, text: String): List<RuleSite> =
+    cls.fields.mapNotNull { f ->
+        val field = entity.fields.find { it.name == f.name } ?: return@mapNotNull null
+        val marks = listOf("Required", "Exclude", "SoftDelete").mapNotNull { key ->
+            f.getAnnotation("$ANNOTATION_PACKAGE.Gebi$key")?.let { key to it }
+        }.toMap()
+        val modes = marks["Required"]?.findDeclaredAttributeValue("value")?.let(SchemaReader::values).orEmpty()
+        val required = when {
+            "Required" !in marks -> ""
+            modes.isEmpty() -> "Default"
+            modes.toSet() == setOf("I","U") || modes == listOf("ALL") -> "I + U"
+            else -> modes.joinToString(" + ")
+        }
+        val soft = marks["SoftDelete"]?.findAttributeValue("value")?.let(SchemaReader::values)?.singleOrNull()
+        val start = f.modifierList?.textRange?.startOffset ?: return@mapNotNull null
+        val indent = text.substring(text.lastIndexOf('\n', start - 1) + 1, start).takeWhile { it.isWhitespace() }
+        val locked = marks.values.any { PsiTreeUtil.findChildOfType(it, PsiComment::class.java) != null } ||
+            required !in listOf("", "Default", "I", "U", "I + U") || f.typeElement == null ||
+            f.nextSibling?.text == "," || f.mark("EmbeddedId") != null
+        val softAllowed = !field.key && !f.hasModifierProperty(PsiModifier.FINAL) && f.mark("Version") == null &&
+            f.mark("Column")?.valueOf("updatable") != "false" &&
+            field.type in listOf("java.lang.String","java.lang.Boolean","boolean","java.lang.Integer","int","java.lang.Long","long")
+        RuleSite(field, start, indent, Rule(required, "Exclude" in marks, soft),
+            marks.mapValues { (_, a) -> a.textRange.startOffset until a.textRange.endOffset }, softAllowed, locked)
+    }

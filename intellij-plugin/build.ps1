@@ -11,7 +11,7 @@ $jar="$lib/gebira.jar"
 if ($LASTEXITCODE) {throw 'Kotlin compile failed'}
 & jar --update --file $jar -C src/main/resources .
 if ($LASTEXITCODE) {throw 'Cannot add plugin descriptor'}
-$zip="$PSScriptRoot/build/distributions/gebira-0.1.0.zip"
+$zip="$PSScriptRoot/build/distributions/gebira-0.2.1.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory("$PSScriptRoot/build/package","$zip.tmp")
 [IO.File]::Move("$zip.tmp",$zip,$true)
 Get-Item $zip | Select-Object FullName,Length

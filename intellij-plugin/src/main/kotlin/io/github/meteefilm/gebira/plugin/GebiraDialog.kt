@@ -31,14 +31,18 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
     private val modes = schema.modes.values.map { JCheckBox(it, it in initial.modes) }
     private val dao = JCheckBox("Also create a DAO extension", initial.dao)
     private val name = JBTextField(initial.name)
-    private val writable = JBTextField(initial.writable.joinToString(", "))
+
     private val inputs = JBTextField(initial.inputs.joinToString(", "))
     private val writeOnly = JBTextField(initial.writeOnly.joinToString(", "))
     private val queries = JBTextField(initial.queries)
-    private val filters = schema.list.defaults.keys.filter { it in listFilters }.associateWith {
-        JBTextField(initial.filters[it].orEmpty().joinToString(", "))
-    }
-    private val order = JBTextField(initial.orderBy)
+    private val hasExclude = existing?.service?.attributes?.any { it.key == "exclude" } == true
+    private val writable = FieldGrid(entity.fields, listOf("Writable"), mapOf("Writable" to initial.writable),
+        { field, _ -> field.writable && !field.audit && !field.sensitive }, ::refresh)
+    private val filterKeys = schema.list.defaults.keys.filter { it in listFilters }
+    private val filters = FieldGrid(entity.fields, filterKeys, initial.filters,
+        { field, key -> !field.sensitive && (key != "like" || field.string) }, ::refresh)
+    private val order = JComboBox((listOf("", initial.orderBy) + entity.fields.filterNot { it.sensitive }.map { it.name })
+        .distinct().toTypedArray()).apply { selectedItem = initial.orderBy }
     private val preview = JTabbedPane()
     private val status = JBLabel()
     private var plan = emptyMap<String, String>()
@@ -48,7 +52,7 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
         title = if (existing == null) "Gebira · Generate Service" else "Gebira · Configure Service"
         setOKButtonText(if (existing == null) "Generate" else "Apply Changes")
         init()
-        val textFields = listOf(name, writable, inputs, writeOnly, queries, order) + filters.values
+        val textFields = listOf(name, inputs, writeOnly, queries)
         val change = object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent?) = refresh()
             override fun removeUpdate(e: DocumentEvent?) = refresh()
@@ -73,6 +77,7 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
                 refresh()
             }
         }
+        order.addActionListener { refresh() }
         dao.addActionListener { refresh() }
         refresh()
     }
@@ -113,15 +118,24 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
             "Operations" to row(*operations.toTypedArray()),
             "Update modes" to row(*modes.toTypedArray()),
             "API name" to name,
-            "Writable" to writable,
+            "Writable" to writable.pane(!hasExclude).apply { preferredSize = JBUI.size(430, 228) },
             "Extra inputs" to inputs,
             "Write-only" to writeOnly,
             "Queries class" to queries
         )
         if (existing == null) service.add("DAO" to dao)
-        settings.addTab("Service", form(service, JBLabel("<html>Separate property names with commas.<br>Blank API name uses the library default.</html>")))
-        val list = filters.map { (key, field) -> key to field } + ("Order by" to order)
-        settings.addTab("List filters", form(list, JBLabel("<html>Use property names from the Fields tab.<br>Multiple filters may reference a field.</html>")))
+        val hint = if (hasExclude) "Writable is derived from exclude. Edit exclude in the service to change it."
+            else "Separate extra inputs and write-only names with commas."
+        settings.addTab("Service", form(service, JBLabel("<html>$hint<br>Blank API name uses the library default.</html>")))
+        settings.addTab("List filters", JPanel(BorderLayout(0, 10)).apply {
+            border = JBUI.Borders.empty(12)
+            add(JBLabel("Select one or more filters per property. LIKE requires a String."), BorderLayout.NORTH)
+            add(filters.pane(), BorderLayout.CENTER)
+            add(JPanel(BorderLayout(10, 0)).apply {
+                add(JBLabel("Order by"), BorderLayout.WEST)
+                add(order, BorderLayout.CENTER)
+            }, BorderLayout.SOUTH)
+        })
         val fields = entity.fields.map { field ->
             arrayOf(field.name, field.type.substringAfterLast('.'), if (field.key) "Primary key" else if (field.writable && !field.audit && !field.sensitive) "Writable" else "Read only")
         }.toTypedArray()
@@ -130,10 +144,14 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
         }).apply { autoCreateRowSorter = true; fillsViewportHeight = true }
         settings.addTab("Fields", JBScrollPane(table))
         val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, settings, preview).apply {
-            resizeWeight = 0.45; isContinuousLayout = true; border = JBUI.Borders.empty()
+            settings.minimumSize = JBUI.size(630, 300)
+            settings.preferredSize = JBUI.size(655, 640)
+            preview.minimumSize = JBUI.size(240, 300)
+            dividerLocation = JBUI.scale(655)
+            resizeWeight = 0.5; isContinuousLayout = true; border = JBUI.Borders.empty()
         }
         return JPanel(BorderLayout(0,8)).apply {
-            preferredSize = JBUI.size(1000, 610)
+            preferredSize = JBUI.size(1390, 755)
             add(header, BorderLayout.NORTH)
             add(split, BorderLayout.CENTER)
             add(status, BorderLayout.SOUTH)
@@ -142,8 +160,8 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
 
     private fun values(field: JBTextField) = field.text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     private fun options() = Options(operations.filter { it.isSelected }.map { it.text }, modes.filter { it.isSelected }.map { it.text },
-        name.text.trim(), values(writable), values(inputs), values(writeOnly), queries.text.trim(),
-        filters.mapValues { values(it.value) }, order.text.trim(), dao.isSelected)
+        name.text.trim(), writable.values("Writable"), values(inputs), values(writeOnly), queries.text.trim(),
+        filterKeys.associateWith { filters.values(it) }, order.selectedItem.toString(), dao.isSelected)
 
     private fun previewText(label: String, text: String) {
         preview.addTab(label, JBScrollPane(JBTextArea(text).apply {
@@ -161,6 +179,7 @@ class GebiraDialog(private val ide: Project, private val source: Source) : Dialo
         edits = emptyList()
         setOKActionEnabled(false)
         try {
+            require(!source.readOnlyAssembly || !target.update) { "Children and extra mappings require read-only operations." }
             Generator.validate(entity, target, schema, existing != null)
             if (existing == null) {
                 val files = Generator.render(entity, target, schema)
